@@ -1,0 +1,228 @@
+import tkinter as tk
+import random
+
+# Window setup
+WIDTH = 900
+HEIGHT = 500
+
+root = tk.Tk()
+root.title("Ping Pong - You vs AI")
+root.resizable(False, False)
+
+canvas = tk.Canvas(root, width=WIDTH, height=HEIGHT, bg="black")
+canvas.pack()
+
+# =========================
+# GAME VARIABLES
+# =========================
+
+player_score = 0
+ai_score = 0
+
+BALL_SPEED_X = 6
+BALL_SPEED_Y = 4
+
+# =========================
+# PADDLES
+# =========================
+
+PADDLE_WIDTH = 15
+PADDLE_HEIGHT = 100
+
+# Player paddle (left)
+player = canvas.create_rectangle(
+    30,
+    HEIGHT//2 - 50,
+    45,
+    HEIGHT//2 + 50,
+    fill="lime"
+)
+
+# AI paddle (right)
+ai = canvas.create_rectangle(
+    WIDTH - 45,
+    HEIGHT//2 - 50,
+    WIDTH - 30,
+    HEIGHT//2 + 50,
+    fill="red"
+)
+
+# =========================
+# BALL
+# =========================
+
+BALL_SIZE = 20
+
+ball = canvas.create_oval(
+    WIDTH//2 - 10,
+    HEIGHT//2 - 10,
+    WIDTH//2 + 10,
+    HEIGHT//2 + 10,
+    fill="white"
+)
+
+ball_dx = BALL_SPEED_X
+ball_dy = BALL_SPEED_Y
+
+# =========================
+# SCORE TEXT
+# =========================
+
+score_text = canvas.create_text(
+    WIDTH//2,
+    30,
+    text="0 : 0",
+    fill="white",
+    font=("Arial", 28, "bold")
+)
+
+# =========================
+# PLAYER MOVEMENT
+# =========================
+
+up_pressed = False
+down_pressed = False
+
+def key_press(event):
+    global up_pressed, down_pressed
+
+    if event.keysym == "Up":
+        up_pressed = True
+
+    if event.keysym == "Down":
+        down_pressed = True
+
+def key_release(event):
+    global up_pressed, down_pressed
+
+    if event.keysym == "Up":
+        up_pressed = False
+
+    if event.keysym == "Down":
+        down_pressed = False
+
+root.bind("<KeyPress>", key_press)
+root.bind("<KeyRelease>", key_release)
+
+# =========================
+# MOVE PLAYER
+# =========================
+
+def move_player():
+    x1, y1, x2, y2 = canvas.coords(player)
+
+    if up_pressed and y1 > 0:
+        canvas.move(player, 0, -8)
+
+    if down_pressed and y2 < HEIGHT:
+        canvas.move(player, 0, 8)
+
+# =========================
+# AI MOVEMENT
+# =========================
+
+def move_ai():
+    ax1, ay1, ax2, ay2 = canvas.coords(ai)
+    bx1, by1, bx2, by2 = canvas.coords(ball)
+
+    ai_center = (ay1 + ay2) / 2
+    ball_center = (by1 + by2) / 2
+
+    # AI follows the ball
+    if ai_center < ball_center and ay2 < HEIGHT:
+        canvas.move(ai, 0, 5)
+
+    elif ai_center > ball_center and ay1 > 0:
+        canvas.move(ai, 0, -5)
+
+# =========================
+# RESET BALL
+# =========================
+
+def reset_ball(direction):
+    global ball_dx, ball_dy
+
+    canvas.coords(
+        ball,
+        WIDTH//2 - 10,
+        HEIGHT//2 - 10,
+        WIDTH//2 + 10,
+        HEIGHT//2 + 10
+    )
+
+    ball_dx = direction * BALL_SPEED_X
+    ball_dy = random.choice([-BALL_SPEED_Y, BALL_SPEED_Y])
+
+# =========================
+# GAME LOOP
+# =========================
+
+def game():
+    global ball_dx, ball_dy
+    global player_score, ai_score
+
+    move_player()
+    move_ai()
+
+    canvas.move(ball, ball_dx, ball_dy)
+
+    bx1, by1, bx2, by2 = canvas.coords(ball)
+
+    # Top / bottom wall bounce
+    if by1 <= 0 or by2 >= HEIGHT:
+        ball_dy *= -1
+
+    # =========================
+    # PLAYER PADDLE COLLISION
+    # =========================
+
+    px1, py1, px2, py2 = canvas.coords(player)
+
+    if (
+        bx1 <= px2 and
+        by2 >= py1 and
+        by1 <= py2
+    ):
+        ball_dx = abs(ball_dx)
+
+    # =========================
+    # AI PADDLE COLLISION
+    # =========================
+
+    ax1, ay1, ax2, ay2 = canvas.coords(ai)
+
+    if (
+        bx2 >= ax1 and
+        by2 >= ay1 and
+        by1 <= ay2
+    ):
+        ball_dx = -abs(ball_dx)
+
+    # =========================
+    # SCORE SYSTEM
+    # =========================
+
+    # AI scores
+    if bx1 <= 0:
+        ai_score += 1
+        canvas.itemconfig(
+            score_text,
+            text=f"{player_score} : {ai_score}"
+        )
+        reset_ball(1)
+
+    # Player scores
+    if bx2 >= WIDTH:
+        player_score += 1
+        canvas.itemconfig(
+            score_text,
+            text=f"{player_score} : {ai_score}"
+        )
+        reset_ball(-1)
+
+    root.after(20, game)
+
+# Start game
+game()
+
+root.mainloop()
